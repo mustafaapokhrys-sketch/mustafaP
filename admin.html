@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self' 'unsafe-inline';" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Glass Gold Admin | لوحة الإدارة والتحكم الآمنة</title>
+  <link rel="stylesheet" href="glass-gold.css" />
+  <style>
+    .auth-gate { min-height: 85vh; display: grid; place-items: center; padding: var(--space-4); }
+    .auth-box { width: min(100%, 460px); }
+    .admin-section { scroll-margin-top: calc(var(--nav-h) + 20px); }
+    .unread-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: rgb(var(--danger-rgb)); margin-inline-end: 6px; }
+    @media print {
+      .navbar, .no-print, #pnl-sec, #inventory-sec, #inbox-sec, #tickets-sec, #settings-sec { display: none !important; }
+      #invoice-print-modal { position: static !important; opacity: 1 !important; visibility: visible !important; }
+      #invoice-print-modal::before { display: none !important; }
+      #invoice-print-modal .modal-box { max-height: none; box-shadow: none; width: 100%; }
+    }
+  </style>
+</head>
+<body class="page">
+  <div class="bg-blob" aria-hidden="true"></div>
+
+  <!-- بوابة تسجيل دخول الإدارة المشفرة -->
+  <section id="admin-auth-gate" class="auth-gate">
+    <div class="glass glass-strong pad-lg auth-box fade-up">
+      <div class="row between mb-4">
+        <div class="row" style="gap:0.6rem;">
+          <span class="brand-mark">🛡</span>
+          <h3 class="mt-0 mb-0" id="gate-title">بوابة الإدارة الآمنة</h3>
+        </div>
+        <div class="row" style="gap:0.4rem;">
+          <button type="button" class="btn btn-glass btn-xs" id="gate-lang-btn">EN</button>
+          <button type="button" class="btn btn-glass btn-icon btn-sm theme-toggle" aria-label="تبديل الوضع"></button>
+        </div>
+      </div>
+      <p class="muted" id="gate-desc"></p>
+      <div id="gate-form-container"></div>
+      <div class="mt-4 text-center">
+        <a href="index.html" class="muted" style="font-size:0.9rem;">← العودة إلى المتجر</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- لوحة الإدارة الكاملة (تظهر فقط بعد المصادقة) -->
+  <div id="admin-app" class="hidden">
+    <header class="navbar glass glass-strong">
+      <a href="admin.html" class="brand">
+        <span class="brand-mark">⚙</span>
+        <span data-i18n="adminBrand">لوحة إدارة Glass Gold</span>
+      </a>
+
+      <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="القائمة" />
+      <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span></label>
+
+      <ul class="nav-links">
+        <li><a href="#pnl-sec" class="active" data-i18n="navPnl">الأرباح والخسائر</a></li>
+        <li><a href="#inventory-sec" data-i18n="navInv">المخزون</a></li>
+        <li><a href="#orders-sec" data-i18n="navOrd">الطلبات</a></li>
+        <li><a href="#inbox-sec" data-i18n="navInbox">الرسائل والشكاوى</a></li>
+        <li><a href="#settings-sec" data-i18n="navSet">الإعدادات والأمان</a></li>
+        <li><a href="index.html" data-i18n="navStore">المتجر ↗</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <button type="button" class="btn btn-glass btn-sm" id="lang-toggle">EN</button>
+        <button type="button" class="btn btn-glass btn-icon theme-toggle" aria-label="تبديل الوضع"></button>
+        <button type="button" class="btn btn-danger btn-sm" id="admin-logout-btn" data-i18n="logoutBtn">خروج</button>
+      </div>
+    </header>
+
+    <main class="container section-sm stack" style="gap:var(--space-6);">
+      <!-- 1. قسم الأرباح والخسائر والمؤشرات المالية -->
+      <section id="pnl-sec" class="admin-section glass pad-lg">
+        <div class="row between mb-4" style="flex-wrap:wrap; gap:0.5rem;">
+          <div>
+            <h2 class="mt-0" data-i18n="pnlHeading">قائمة الأرباح والخسائر والمؤشرات المالية (P&L)</h2>
+            <p class="muted mb-0" data-i18n="pnlSub">تحليل لحظي للإيرادات، تكلفة البضاعة المباعة، المصروفات التشغيلية، وصافي الربح أو الخسارة.</p>
+          </div>
+          <span class="badge badge-solid badge-dot" data-i18n="liveSync">تحديث فوري</span>
+        </div>
+
+        <div class="grid grid-4 stagger" id="kpi-grid"></div>
+
+        <hr />
+        <div class="grid grid-2">
+          <!-- ملخص بيان الدخل -->
+          <div class="glass glass-soft pad">
+            <h3 class="mt-0" data-i18n="incomeStmtTitle">ملخص بيان الأرباح والخسائر</h3>
+            <table class="table" id="pnl-table"></table>
+          </div>
+
+          <!-- تسجيل المصروفات التشغيلية -->
+          <div class="glass glass-soft pad">
+            <h3 class="mt-0" data-i18n="expensesTitle">المصروفات التشغيلية (تُخصم من صافي الربح)</h3>
+            <form id="expense-form" class="row" style="gap:0.5rem; flex-wrap:wrap;">
+              <input type="text" id="exp-title" class="input input-sm" placeholder="بند المصروف (مثال: شحن، إعلانات)" style="flex:2; min-width:160px;" required />
+              <input type="number" id="exp-amount" class="input input-sm" placeholder="المبلغ" min="1" step="any" style="flex:1; min-width:100px;" required />
+              <button type="submit" class="btn btn-primary btn-sm" data-i18n="addExpBtn">+ إضافة</button>
+            </form>
+            <div id="expenses-list" class="stack mt-4"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. إدارة المخزون والمنتجات -->
+      <section id="inventory-sec" class="admin-section glass pad-lg">
+        <div class="row between mb-4" style="flex-wrap:wrap; gap:0.5rem;">
+          <div>
+            <h2 class="mt-0" data-i18n="invHeading">إدارة المخزون والمنتجات</h2>
+            <p class="muted mb-0" data-i18n="invSub">تعديل سريع للكميات والأسعار مع تنبيهات انخفاض المخزون.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="open-new-prod-btn" data-i18n="addProdBtn">+ منتج جديد</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th data-i18n="colProduct">المنتج</th>
+                <th data-i18n="colCat">الفئة</th>
+                <th data-i18n="colPrice">سعر البيع</th>
+                <th data-i18n="colCost">التكلفة</th>
+                <th data-i18n="colStock">المخزون</th>
+                <th data-i18n="colActions">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. إدارة الطلبات والفواتير -->
+      <section id="orders-sec" class="admin-section glass pad-lg">
+        <div class="mb-4">
+          <h2 class="mt-0" data-i18n="ordHeading">إدارة الطلبات والفواتير المالية</h2>
+          <p class="muted mb-0" data-i18n="ordSub">متابعة بيانات التوصيل، تحديث حالة الشحن، وإصدار فواتير رسمية للطباعة.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th data-i18n="colOrderId">رقم الطلب</th>
+                <th data-i18n="colCustomer">العميل والعنوان</th>
+                <th data-i18n="colTotal">الإيراد</th>
+                <th data-i18n="colProfit">الربح الإجمالي</th>
+                <th data-i18n="colStage">المرحلة</th>
+                <th data-i18n="colInvoice">الفاتورة</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. صندوق وصول الرسائل والشكاوى -->
+      <section id="inbox-sec" class="admin-section glass pad-lg">
+        <div class="row between mb-4" style="flex-wrap:wrap; gap:0.5rem;">
+          <div>
+            <h2 class="mt-0" data-i18n="inboxHeading">صندوق وصول الرسائل والشكاوى</h2>
+            <p class="muted mb-0" data-i18n="inboxSub">جميع رسائل العملاء الفورية والمرفقات والشكاوى تصل هنا للرد المباشر.</p>
+          </div>
+          <span class="badge badge-danger" id="unread-counter">0</span>
+        </div>
+
+        <div class="grid grid-2">
+          <!-- الرسائل المباشرة الواردة -->
+          <div class="glass glass-soft pad">
+            <h3 class="mt-0" data-i18n="directMsgsTitle">الرسائل المباشرة الواردة</h3>
+            <div id="admin-messages-list" class="stack"></div>
+          </div>
+
+          <!-- تذاكر الشكاوى والاستفسارات -->
+          <div class="glass glass-soft pad">
+            <h3 class="mt-0" data-i18n="ticketsTitle">الشكاوى والاستفسارات</h3>
+            <div id="admin-tickets-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. إعدادات المتجر والأمان وتغيير كلمة مرور الإدارة -->
+      <section id="settings-sec" class="admin-section glass pad-lg">
+        <h2 class="mt-0" data-i18n="setHeading">إعدادات المتجر والأمان</h2>
+        <div class="grid grid-2 mt-4">
+          <form id="settings-form" class="stack">
+            <h3 class="mt-0" data-i18n="storeInfoSub">هوية المتجر والسياسات</h3>
+            <input type="text" id="set-name-ar" class="input input-sm" placeholder="اسم المتجر (عربي)" required />
+            <input type="text" id="set-name-en" class="input input-sm" placeholder="Store Name (English)" required />
+            <input type="text" id="set-contact" class="input input-sm" placeholder="معلومات التواصل" required />
+            <textarea id="set-policy-ar" class="textarea" style="min-height:80px;" placeholder="سياسة الخصوصية والأمان (عربي)" required></textarea>
+            <textarea id="set-policy-en" class="textarea" style="min-height:80px;" placeholder="Privacy & Security Policy (English)" required></textarea>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="saveSettingsBtn">حفظ إعدادات المتجر</button>
+          </form>
+
+          <div class="stack">
+            <form id="admin-pass-form" class="glass glass-soft pad stack">
+              <h3 class="mt-0" data-i18n="secSub">تحديث كلمة مرور الإدارة (PBKDF2-SHA256)</h3>
+              <input type="text" id="sec-user" class="input input-sm" placeholder="اسم مستخدم الإدارة" required />
+              <input type="password" id="sec-new-pass" class="input input-sm" minlength="8" placeholder="كلمة المرور الجديدة (8 أحرف وأرقام)" required />
+              <button type="submit" class="btn btn-secondary btn-sm" data-i18n="updatePassBtn">تحديث بيانات الدخول</button>
+            </form>
+
+            <div class="glass glass-soft pad stack">
+              <h3 class="mt-0" data-i18n="backupSub">النسخ الاحتياطي الآمن للبيانات (JSON)</h3>
+              <div class="cluster">
+                <button type="button" class="btn btn-glass btn-sm" id="export-db-btn" data-i18n="exportBtn">تصدير نسخة احتياطية</button>
+                <label class="btn btn-glass btn-sm" style="cursor:pointer;">
+                  <span data-i18n="importBtn">استيراد نسخة</span>
+                  <input type="file" id="import-db-input" accept=".json" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- نافذة إضافة / تعديل منتج -->
+  <div class="modal" id="prod-modal" role="dialog" aria-modal="true">
+    <div class="glass glass-strong modal-box">
+      <button type="button" class="btn btn-ghost btn-icon modal-close" id="close-prod-modal">✕</button>
+      <h3 class="mt-0" id="prod-modal-title">منتج جديد</h3>
+      <form id="prod-form" class="stack">
+        <input type="hidden" id="prod-id" />
+        <input type="text" id="prod-name-ar" class="input input-sm" placeholder="اسم المنتج (عربي)" required />
+        <input type="text" id="prod-name-en" class="input input-sm" placeholder="Product Name (English)" required />
+        <input type="text" id="prod-cat" class="input input-sm" placeholder="الفئة (مثال: Accessories)" required />
+        <div class="grid grid-2" style="gap:0.5rem;">
+          <input type="number" id="prod-price" class="input input-sm" placeholder="سعر البيع" min="1" step="any" required />
+          <input type="number" id="prod-cost" class="input input-sm" placeholder="التكلفة" min="0" step="any" required />
+          <input type="number" id="prod-stock" class="input input-sm" placeholder="الكمية الحالية" min="0" required />
+          <input type="number" id="prod-min-stock" class="input input-sm" placeholder="حد التنبيه الأدنى" min="1" value="3" required />
+        </div>
+        <textarea id="prod-desc-ar" class="textarea" style="min-height:65px;" placeholder="الوصف بالعربية" required></textarea>
+        <textarea id="prod-desc-en" class="textarea" style="min-height:65px;" placeholder="Description in English" required></textarea>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="saveProdBtn">حفظ المنتج</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة الفاتورة للطباعة -->
+  <div class="modal" id="invoice-print-modal" role="dialog" aria-modal="true">
+    <div class="glass glass-strong modal-box">
+      <button type="button" class="btn btn-ghost btn-icon modal-close no-print" id="close-inv-modal">✕</button>
+      <div id="invoice-modal-body"></div>
+      <button type="button" class="btn btn-primary btn-block mt-4 no-print" onclick="window.print()" data-i18n="printBtn">طباعة الفاتورة</button>
+    </div>
+  </div>
+
+  <div class="toast-area" id="toast-area" aria-live="polite"></div>
+
+  <script src="store-core.js"></script>
+  <script>
+    (function () {
+      const Core = window.GlassGoldCore;
+      const esc = Core.esc;
+      const THEME_KEY = "theme";
+      const LANG_KEY = "gg_lang";
+
+      const I18N = {
+        ar: {
+          adminBrand: "لوحة إدارة Glass Gold",
+          navPnl: "الأرباح والخسائر", navInv: "المخزون", navOrd: "الطلبات", navInbox: "الرسائل والشكاوى", navSet: "الإعدادات والأمان", navStore: "المتجر ↗", logoutBtn: "خروج",
+          pnlHeading: "قائمة الأرباح والخسائر والمؤشرات المالية (P&L)", pnlSub: "تحليل لحظي للإيرادات، تكلفة البضاعة المباعة، المصروفات التشغيلية، وصافي الربح أو الخسارة.", liveSync: "تحديث فوري",
+          kpiRev: "إجمالي الإيرادات", kpiCogs: "تكلفة البضاعة", kpiExp: "المصروفات التشغيلية", kpiNet: "صافي الربح / الخسارة",
+          incomeStmtTitle: "ملخص بيان الأرباح والخسائر", expensesTitle: "المصروفات التشغيلية (تُخصم من صافي الربح)", addExpBtn: "+ إضافة",
+          invHeading: "إدارة المخزون والمنتجات", invSub: "تعديل سريع للكميات والأسعار مع تنبيهات انخفاض المخزون.", addProdBtn: "+ منتج جديد",
+          colProduct: "المنتج", colCat: "الفئة", colPrice: "سعر البيع", colCost: "التكلفة", colStock: "المخزون", colActions: "إجراءات",
+          editBtn: "تعديل", deleteBtn: "حذف",
+          ordHeading: "إدارة الطلبات والفواتير المالية", ordSub: "متابعة بيانات التوصيل، تحديث حالة الشحن، وإصدار فواتير رسمية للطباعة.",
+          colOrderId: "رقم الطلب", colCustomer: "العميل والعنوان", colTotal: "الإيراد", colProfit: "الربح الإجمالي", colStage: "المرحلة", colInvoice: "الفاتورة",
+          stage1: "تم الاستلام", stage2: "جاري التجهيز", stage3: "قيد الإرسال", viewInvoice: "الفاتورة", printBtn: "طباعة الفاتورة",
+          inboxHeading: "صندوق وصول الرسائل والشكاوى", inboxSub: "جميع رسائل العملاء الفورية والمرفقات والشكاوى تصل هنا للرد المباشر.",
+          directMsgsTitle: "الرسائل المباشرة الواردة", ticketsTitle: "الشكاوى والاستفسارات",
+          setHeading: "إعدادات المتجر والأمان", storeInfoSub: "هوية المتجر والسياسات", secSub: "تحديث كلمة مرور الإدارة (PBKDF2-SHA256)",
+          saveSettingsBtn: "حفظ إعدادات المتجر", updatePassBtn: "تحديث بيانات الدخول", backupSub: "النسخ الاحتياطي الآمن للبيانات (JSON)",
+          exportBtn: "تصدير نسخة احتياطية", importBtn: "استيراد نسخة", saveProdBtn: "حفظ المنتج", currency: "ر.س"
+        },
+        en: {
+          adminBrand: "Glass Gold Admin",
+          navPnl: "Profit & Loss", navInv: "Inventory", navOrd: "Orders", navInbox: "Inbox & Tickets", navSet: "Settings & Security", navStore: "Storefront ↗", logoutBtn: "Sign Out",
+          pnlHeading: "Profit & Loss Statement & KPIs (P&L)", pnlSub: "Real-time breakdown of revenue, COGS, operating expenses, and net profit/loss.", liveSync: "Live Sync",
+          kpiRev: "Total Revenue", kpiCogs: "COGS", kpiExp: "Operating Expenses", kpiNet: "Net Profit / Loss",
+          incomeStmtTitle: "Income Statement Summary", expensesTitle: "Operating Expenses (Deducted from Net Profit)", addExpBtn: "+ Add",
+          invHeading: "Inventory & Product Management", invSub: "Quick stock adjustments, pricing, and low-stock alerts.", addProdBtn: "+ New Product",
+          colProduct: "Product", colCat: "Category", colPrice: "Price", colCost: "Cost", colStock: "Stock", colActions: "Actions",
+          editBtn: "Edit", deleteBtn: "Delete",
+          ordHeading: "Orders & Financial Billing", ordSub: "Manage customer shipping, update delivery stages, and print official invoices.",
+          colOrderId: "Order ID", colCustomer: "Customer & Address", colTotal: "Revenue", colProfit: "Gross Profit", colStage: "Stage", colInvoice: "Invoice",
+          stage1: "Received", stage2: "Preparing", stage3: "Out for Delivery", viewInvoice: "Invoice", printBtn: "Print Invoice",
+          inboxHeading: "Messages & Complaints Inbox", inboxSub: "All customer live messages, attachments, and tickets arrive here for direct response.",
+          directMsgsTitle: "Incoming Live Messages", ticketsTitle: "Complaints & Inquiries",
+          setHeading: "Store Settings & Security", storeInfoSub: "Store Branding & Policies", secSub: "Update Admin Password (PBKDF2-SHA256)",
+          saveSettingsBtn: "Save Store Settings", updatePassBtn: "Update Credentials", backupSub: "Encrypted/JSON Data Backup",
+          exportBtn: "Export Backup", importBtn: "Import Backup", saveProdBtn: "Save Product", currency: "SAR"
+        }
+      };
+
+      let db = Core.getDB();
+      let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar";
+
+      function t(k) { return (I18N[lang] && I18N[lang][k]) || k; }
+
+      function toast(msg) {
+        const area = document.getElementById("toast-area");
+        const el = document.createElement("div");
+        el.className = "glass glass-strong toast";
+        el.textContent = msg;
+        area.appendChild(el);
+        setTimeout(() => el.remove(), 2700);
+      }
+
+      // بوابة المصادقة للإدارة (إنشاء كلمة مرور أول مرة أو تسجيل الدخول)
+      function checkAdminAuth() {
+        db = Core.getDB();
+        const sess = Core.getSession();
+        const gate = document.getElementById("admin-auth-gate");
+        const app = document.getElementById("admin-app");
+
+        if (sess && sess.role === "admin" && db.adminAuth) {
+          gate.classList.add("hidden");
+          app.classList.remove("hidden");
+          applyLang();
+          return;
+        }
+
+        gate.classList.remove("hidden");
+        app.classList.add("hidden");
+
+        const container = document.getElementById("gate-form-container");
+        const title = document.getElementById("gate-title");
+        const desc = document.getElementById("gate-desc");
+
+        if (!db.adminAuth) {
+          title.textContent = lang === "ar" ? "إعداد حساب المدير لأول مرة" : "Initial Admin Setup";
+          desc.textContent = lang === "ar"
+            ? "أنشئ اسم مستخدم وكلمة مرور قوية (8 خانات وأحرف وأرقام) لتأمين لوحة التحكم."
+            : "Create a strong admin username and password (8+ chars with letters & numbers).";
+
+          container.innerHTML = `
+            <form id="admin-setup-form" class="stack">
+              <input type="text" id="setup-user" class="input input-sm" value="admin" placeholder="اسم المستخدم" required />
+              <input type="password" id="setup-pass" class="input input-sm" minlength="8" placeholder="كلمة المرور القوية" required />
+              <input type="password" id="setup-pass2" class="input input-sm" minlength="8" placeholder="تأكيد كلمة المرور" required />
+              <button type="submit" class="btn btn-primary btn-block">${lang === "ar" ? "حفظ وتفعيل الحماية" : "Activate Admin Security"}</button>
+            </form>
+          `;
+
+          document.getElementById("admin-setup-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const user = document.getElementById("setup-user").value.trim();
+            const pw1 = document.getElementById("setup-pass").value;
+            const pw2 = document.getElementById("setup-pass2").value;
+            if (pw1 !== pw2) {
+              toast(lang === "ar" ? "كلمتا المرور غير متطابقتين" : "Passwords do not match");
+              return;
+            }
+            if (!Core.validatePasswordStrength(pw1)) {
+              toast(lang === "ar" ? "يجب أن تتكون كلمة المرور من 8 خانات بأحرف وأرقام" : "Password must be 8+ chars with letters & numbers");
+              return;
+            }
+            const salt = Core.randomHex(16);
+            const hash = await Core.hashPassword(pw1, salt);
+            db.adminAuth = { username: user, salt, hash };
+            Core.saveDB(db);
+            Core.setSession("admin", user);
+            toast(lang === "ar" ? "تم تأمين لوحة الإدارة بنجاح" : "Admin panel secured");
+            checkAdminAuth();
+          });
+          return;
+        }
+
+        title.textContent = lang === "ar" ? "تسجيل دخول الإدارة" : "Admin Sign In";
+        desc.textContent = lang === "ar"
+          ? "أدخل بيانات المدير للوصول إلى التقارير المالية والمخزون وصندوق الرسائل."
+          : "Enter admin credentials to access financials, inventory, and inbox.";
+
+        container.innerHTML = `
+          <form id="admin-login-form" class="stack">
+            <input type="text" id="adm-user" class="input input-sm" placeholder="${lang === "ar" ? "اسم المستخدم" : "Username"}" required />
+            <input type="password" id="adm-pass" class="input input-sm" placeholder="${lang === "ar" ? "كلمة المرور" : "Password"}" required />
+            <button type="submit" class="btn btn-primary btn-block">${lang === "ar" ? "دخول آمن" : "Secure Login"}</button>
+          </form>
+        `;
+
+        document.getElementById("admin-login-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const lock = Core.checkLockout("admin");
+          if (lock.locked) {
+            toast(lang === "ar" ? `تم حظر المحاولات مؤقتاً لمدة ${lock.remainingSec} ثانية` : `Locked out for ${lock.remainingSec}s`);
+            return;
+          }
+          const u = document.getElementById("adm-user").value.trim();
+          const p = document.getElementById("adm-pass").value;
+          const computed = await Core.hashPassword(p, db.adminAuth.salt);
+
+          if (u === db.adminAuth.username && computed === db.adminAuth.hash) {
+            Core.recordAuthAttempt("admin", true);
+            Core.setSession("admin", u);
+            toast(lang === "ar" ? "مرحباً بك في لوحة الإدارة" : "Welcome to Admin Dashboard");
+            checkAdminAuth();
+          } else {
+            Core.recordAuthAttempt("admin", false);
+            toast(lang === "ar" ? "بيانات الدخول غير صحيحة" : "Invalid credentials");
+          }
+        });
+      }
+
+      document.getElementById("gate-lang-btn").addEventListener("click", () => {
+        lang = lang === "ar" ? "en" : "ar";
+        localStorage.setItem(LANG_KEY, lang);
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.getElementById("gate-lang-btn").textContent = lang === "ar" ? "EN" : "AR";
+        checkAdminAuth();
+      });
+
+      document.getElementById("admin-logout-btn").addEventListener("click", () => {
+        Core.clearSession();
+        checkAdminAuth();
+      });
+
+      // 1. الأرباح والخسائر P&L
+      function renderPnL() {
+        db = Core.getDB();
+        const totalRevenue = db.orders.reduce((s, o) => s + Number(o.revenue || 0), 0);
+        const totalCogs = db.orders.reduce((s, o) => s + Number(o.cogs || 0), 0);
+        const grossProfit = totalRevenue - totalCogs;
+        const totalExpenses = db.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const netProfit = grossProfit - totalExpenses;
+        const invCostValue = db.products.reduce((s, p) => s + (Number(p.cost || 0) * Number(p.stock || 0)), 0);
+
+        const kpis = [
+          { label: t("kpiRev"), val: `${totalRevenue} ${t("currency")}` },
+          { label: t("kpiCogs"), val: `${totalCogs} ${t("currency")}` },
+          { label: t("kpiExp"), val: `${totalExpenses} ${t("currency")}` },
+          { label: t("kpiNet"), val: `${netProfit} ${t("currency")}` }
+        ];
+
+        document.getElementById("kpi-grid").innerHTML = kpis.map((k) => `
+          <div class="glass pad stat lift">
+            <b>${k.val}</b>
+            <span class="muted">${k.label}</span>
+          </div>
+        `).join("");
+
+        const isProfit = netProfit >= 0;
+        document.getElementById("pnl-table").innerHTML = `
+          <tbody>
+            <tr><td>${lang === "ar" ? "إجمالي المبيعات (الإيرادات)" : "Total Sales Revenue"}</td><td><strong>+${totalRevenue} ${t("currency")}</strong></td></tr>
+            <tr><td>${lang === "ar" ? "تكلفة البضاعة المباعة (COGS)" : "Cost of Goods Sold"}</td><td>-${totalCogs} ${t("currency")}</td></tr>
+            <tr><td>${lang === "ar" ? "مجمل الربح التشغيلي" : "Gross Profit"}</td><td><strong>${grossProfit} ${t("currency")}</strong></td></tr>
+            <tr><td>${lang === "ar" ? "المصروفات التشغيلية" : "Operating Expenses"}</td><td>-${totalExpenses} ${t("currency")}</td></tr>
+            <tr><td>${lang === "ar" ? "قيمة المخزون الحالي (بالتكلفة)" : "Current Inventory Valuation"}</td><td>${invCostValue} ${t("currency")}</td></tr>
+            <tr>
+              <td><strong>${isProfit ? (lang === "ar" ? "صافي الربح" : "Net Profit") : (lang === "ar" ? "صافي الخسارة" : "Net Loss")}</strong></td>
+              <td><span class="badge ${isProfit ? "badge-success" : "badge-danger"}">${netProfit} ${t("currency")}</span></td>
+            </tr>
+          </tbody>
+        `;
+
+        const expList = document.getElementById("expenses-list");
+        expList.innerHTML = db.expenses.map((ex) => `
+          <div class="glass glass-soft pad row between" style="padding:0.55rem 0.9rem;">
+            <div>
+              <strong>${esc(ex.title)}</strong>
+              <span class="muted" style="font-size:0.8rem; margin-inline-start:6px;">(${esc(ex.date)})</span>
+            </div>
+            <div class="row" style="gap:0.5rem;">
+              <strong>${Number(ex.amount)} ${t("currency")}</strong>
+              <button type="button" class="btn btn-danger btn-xs del-exp-btn" data-id="${esc(ex.id)}">✕</button>
+            </div>
+          </div>
+        `).join("");
+
+        expList.querySelectorAll(".del-exp-btn").forEach((b) => b.addEventListener("click", () => {
+          db.expenses = db.expenses.filter((x) => x.id !== b.dataset.id);
+          Core.saveDB(db);
+          renderPnL();
+        }));
+      }
+
+      document.getElementById("expense-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        db = Core.getDB();
+        db.expenses.unshift({
+          id: "EXP-" + Date.now(),
+          title: document.getElementById("exp-title").value.trim(),
+          amount: Number(document.getElementById("exp-amount").value),
+          date: new Date().toLocaleDateString("en-CA")
+        });
+        Core.saveDB(db);
+        e.target.reset();
+        renderPnL();
+        toast(lang === "ar" ? "تم تسجيل المصروف وتحديث صافي الربح" : "Expense recorded");
+      });
+
+      // 2. إدارة المخزون
+      function renderInventory() {
+        db = Core.getDB();
+        const tbody = document.getElementById("inventory-tbody");
+        tbody.innerHTML = db.products.map((p) => {
+          const low = Number(p.stock) <= Number(p.minStock || 3);
+          return `
+            <tr>
+              <td>
+                <strong>${esc(lang === "ar" ? p.nameAr : p.nameEn)}</strong>
+                ${low ? `<span class="badge badge-warn" style="margin-inline-start:6px;">${lang === "ar" ? "مخزون منخفض" : "Low Stock"}</span>` : ""}
+              </td>
+              <td><span class="badge">${esc(p.category)}</span></td>
+              <td>${Number(p.price)} ${t("currency")}</td>
+              <td>${Number(p.cost || 0)} ${t("currency")}</td>
+              <td>
+                <div class="row" style="gap:0.35rem;">
+                  <button type="button" class="btn btn-glass btn-xs stock-dec" data-id="${esc(p.id)}">-</button>
+                  <span class="badge ${p.stock > 0 ? "badge-success" : "badge-danger"}">${Number(p.stock)}</span>
+                  <button type="button" class="btn btn-glass btn-xs stock-inc" data-id="${esc(p.id)}">+</button>
+                </div>
+              </td>
+              <td>
+                <div class="row" style="gap:0.4rem;">
+                  <button type="button" class="btn btn-secondary btn-xs edit-prod" data-id="${esc(p.id)}">${t("editBtn")}</button>
+                  <button type="button" class="btn btn-danger btn-xs del-prod" data-id="${esc(p.id)}">${t("deleteBtn")}</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        tbody.querySelectorAll(".stock-dec").forEach((b) => b.addEventListener("click", () => {
+          const prod = db.products.find((x) => x.id === b.dataset.id);
+          if (prod && prod.stock > 0) { prod.stock -= 1; Core.saveDB(db); renderInventory(); renderPnL(); }
+        }));
+        tbody.querySelectorAll(".stock-inc").forEach((b) => b.addEventListener("click", () => {
+          const prod = db.products.find((x) => x.id === b.dataset.id);
+          if (prod) { prod.stock += 1; Core.saveDB(db); renderInventory(); renderPnL(); }
+        }));
+        tbody.querySelectorAll(".edit-prod").forEach((b) => b.addEventListener("click", () => openProductForm(b.dataset.id)));
+        tbody.querySelectorAll(".del-prod").forEach((b) => b.addEventListener("click", () => {
+          db.products = db.products.filter((x) => x.id !== b.dataset.id);
+          Core.saveDB(db);
+          renderInventory();
+          renderPnL();
+          toast(lang === "ar" ? "تم حذف المنتج" : "Product deleted");
+        }));
+      }
+
+      function openProductForm(id = null) {
+        const p = id ? db.products.find((x) => x.id === id) : null;
+        document.getElementById("prod-modal-title").textContent = p ? (lang === "ar" ? "تعديل منتج" : "Edit Product") : (lang === "ar" ? "منتج جديد" : "New Product");
+        document.getElementById("prod-id").value = p ? p.id : "";
+        document.getElementById("prod-name-ar").value = p ? p.nameAr : "";
+        document.getElementById("prod-name-en").value = p ? p.nameEn : "";
+        document.getElementById("prod-cat").value = p ? p.category : "";
+        document.getElementById("prod-price").value = p ? p.price : "";
+        document.getElementById("prod-cost").value = p ? (p.cost || 0) : "";
+        document.getElementById("prod-stock").value = p ? p.stock : "";
+        document.getElementById("prod-min-stock").value = p ? (p.minStock || 3) : 3;
+        document.getElementById("prod-desc-ar").value = p ? p.descAr : "";
+        document.getElementById("prod-desc-en").value = p ? p.descEn : "";
+        document.getElementById("prod-modal").classList.add("is-open");
+      }
+
+      document.getElementById("open-new-prod-btn").addEventListener("click", () => openProductForm(null));
+      document.getElementById("close-prod-modal").addEventListener("click", () => document.getElementById("prod-modal").classList.remove("is-open"));
+
+      document.getElementById("prod-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        db = Core.getDB();
+        const id = document.getElementById("prod-id").value;
+        const payload = {
+          id: id || "p" + Date.now(),
+          nameAr: document.getElementById("prod-name-ar").value.trim(),
+          nameEn: document.getElementById("prod-name-en").value.trim(),
+          category: document.getElementById("prod-cat").value.trim(),
+          price: Number(document.getElementById("prod-price").value),
+          cost: Number(document.getElementById("prod-cost").value),
+          stock: Number(document.getElementById("prod-stock").value),
+          minStock: Number(document.getElementById("prod-min-stock").value),
+          rating: 4.8,
+          descAr: document.getElementById("prod-desc-ar").value.trim(),
+          descEn: document.getElementById("prod-desc-en").value.trim()
+        };
+        if (id) {
+          const idx = db.products.findIndex((x) => x.id === id);
+          if (idx > -1) db.products[idx] = payload;
+        } else {
+          db.products.unshift(payload);
+        }
+        Core.saveDB(db);
+        document.getElementById("prod-modal").classList.remove("is-open");
+        renderInventory();
+        renderPnL();
+        toast(lang === "ar" ? "تم حفظ المنتج في المخزون" : "Product saved");
+      });
+
+      // 3. الطلبات والفواتير
+      function renderOrders() {
+        db = Core.getDB();
+        const tbody = document.getElementById("orders-tbody");
+        tbody.innerHTML = db.orders.map((o) => `
+          <tr>
+            <td><strong>${esc(o.id)}</strong><div class="muted" style="font-size:0.8rem;">${esc(o.createdAt)}</div></td>
+            <td>
+              <strong>${esc(o.customerName)}</strong>
+              <div class="muted" style="font-size:0.82rem;">${esc(o.phone)} — ${esc(o.location)}</div>
+            </td>
+            <td><strong>${Number(o.revenue)} ${t("currency")}</strong></td>
+            <td><span class="badge badge-success">${Number(o.profit || 0)} ${t("currency")}</span></td>
+            <td>
+              <select class="select input-sm stage-select" data-id="${esc(o.id)}" style="min-width:155px;">
+                <option value="1" ${Number(o.stage) === 1 ? "selected" : ""}>1. ${t("stage1")}</option>
+                <option value="2" ${Number(o.stage) === 2 ? "selected" : ""}>2. ${t("stage2")}</option>
+                <option value="3" ${Number(o.stage) === 3 ? "selected" : ""}>3. ${t("stage3")}</option>
+              </select>
+            </td>
+            <td><button type="button" class="btn btn-glass btn-xs open-inv-btn" data-id="${esc(o.id)}">${t("viewInvoice")}</button></td>
+          </tr>
+        `).join("");
+
+        tbody.querySelectorAll(".stage-select").forEach((sel) => sel.addEventListener("change", () => {
+          const ord = db.orders.find((x) => x.id === sel.dataset.id);
+          if (ord) { ord.stage = Number(sel.value); Core.saveDB(db); toast(lang === "ar" ? "تم تحديث مرحلة الطلب" : "Stage updated"); }
+        }));
+
+        tbody.querySelectorAll(".open-inv-btn").forEach((btn) => btn.addEventListener("click", () => {
+          const o = db.orders.find((x) => x.id === btn.dataset.id);
+          if (!o) return;
+          document.getElementById("invoice-modal-body").innerHTML = `
+            <div class="row between">
+              <h3 class="mt-0">${esc(db.settings.storeNameAr)} — ${esc(o.id)}</h3>
+              <span class="badge badge-solid">${esc(o.createdAt)}</span>
+            </div>
+            <p class="muted mb-0">${esc(o.customerName)} | ${esc(o.phone)}</p>
+            <p class="muted">${esc(o.location)}</p>
+            <hr />
+            <table class="table">
+              <thead><tr><th>${t("colProduct")}</th><th>Qty</th><th>${t("colPrice")}</th></tr></thead>
+              <tbody>
+                ${o.items.map((it) => `<tr><td>${esc(lang === "ar" ? it.nameAr : it.nameEn)}</td><td>${it.qty}</td><td>${it.price * it.qty} ${t("currency")}</td></tr>`).join("")}
+              </tbody>
+            </table>
+            <hr />
+            <div class="row between">
+              <span>${t("colProfit")}: <strong>${Number(o.profit || 0)} ${t("currency")}</strong></span>
+              <strong style="font-size:1.3rem; color:var(--accent);">${t("colTotal")}: ${Number(o.revenue)} ${t("currency")}</strong>
+            </div>
+          `;
+          document.getElementById("invoice-print-modal").classList.add("is-open");
+        }));
+      }
+
+      document.getElementById("close-inv-modal").addEventListener("click", () => {
+        document.getElementById("invoice-print-modal").classList.remove("is-open");
+      });
+
+      // 4. صندوق وصول الرسائل المباشرة والشكاوى
+      function renderInbox() {
+        db = Core.getDB();
+        const unreadMsgs = db.messages.filter((m) => !m.read).length;
+        const openTickets = db.tickets.filter((tk) => !tk.reply).length;
+        document.getElementById("unread-counter").textContent = `${unreadMsgs + openTickets} ${lang === "ar" ? "جديد" : "New"}`;
+
+        const msgWrap = document.getElementById("admin-messages-list");
+        msgWrap.innerHTML = db.messages.slice().reverse().map((m) => `
+          <div class="glass pad" style="padding:0.9rem;">
+            <div class="row between">
+              <div>
+                ${!m.read ? `<span class="unread-dot"></span>` : ""}
+                <strong>${esc(m.senderName)}</strong>
+                <span class="muted" style="font-size:0.8rem;">(${esc(m.senderEmail)})</span>
+              </div>
+              <span class="muted" style="font-size:0.8rem;">${esc(m.createdAt)}</span>
+            </div>
+            <p class="mt-4 mb-0">${esc(m.text)}</p>
+            ${m.attachment ? `<div class="badge mt-4">📎 ${esc(m.attachment)}</div>` : ""}
+            <div class="row mt-4" style="gap:0.4rem;">
+              <input type="text" class="input input-sm msg-reply-input" data-id="${esc(m.id)}" value="${esc(m.adminReply || "")}" placeholder="${lang === "ar" ? "رد الإدارة..." : "Admin reply..."}" />
+              <button type="button" class="btn btn-primary btn-sm send-msg-reply" data-id="${esc(m.id)}">${lang === "ar" ? "رد" : "Reply"}</button>
+            </div>
+          </div>
+        `).join("");
+
+        msgWrap.querySelectorAll(".send-msg-reply").forEach((btn) => btn.addEventListener("click", () => {
+          const id = btn.dataset.id;
+          const inp = msgWrap.querySelector(`.msg-reply-input[data-id="${id}"]`);
+          const msg = db.messages.find((x) => x.id === id);
+          if (msg && inp) {
+            msg.adminReply = inp.value.trim();
+            msg.read = true;
+            Core.saveDB(db);
+            renderInbox();
+            toast(lang === "ar" ? "تم إرسال الرد للعميل فوراً" : "Reply sent to customer");
+          }
+        }));
+
+        const tktWrap = document.getElementById("admin-tickets-list");
+        tktWrap.innerHTML = db.tickets.map((tk) => `
+          <div class="glass pad" style="padding:0.9rem;">
+            <div class="row between">
+              <strong>${esc(tk.id)} — ${esc(tk.subject)}</strong>
+              <span class="badge ${tk.type === "complaint" ? "badge-danger" : "badge-info"}">${esc(tk.type)}</span>
+            </div>
+            <div class="muted" style="font-size:0.8rem;">${esc(tk.senderName)} (${esc(tk.senderEmail)})</div>
+            <p class="mt-4 mb-0">${esc(tk.body)}</p>
+            <div class="row mt-4" style="gap:0.4rem;">
+              <input type="text" class="input input-sm tkt-reply-input" data-id="${esc(tk.id)}" value="${esc(tk.reply || "")}" placeholder="${lang === "ar" ? "اكتب حل الشكوى أو الرد..." : "Write ticket response..."}" />
+              <button type="button" class="btn btn-secondary btn-sm save-tkt-reply" data-id="${esc(tk.id)}">${lang === "ar" ? "حفظ" : "Save"}</button>
+            </div>
+          </div>
+        `).join("");
+
+        tktWrap.querySelectorAll(".save-tkt-reply").forEach((btn) => btn.addEventListener("click", () => {
+          const id = btn.dataset.id;
+          const inp = tktWrap.querySelector(`.tkt-reply-input[data-id="${id}"]`);
+          const tk = db.tickets.find((x) => x.id === id);
+          if (tk && inp) {
+            tk.reply = inp.value.trim();
+            tk.status = "answered";
+            Core.saveDB(db);
+            renderInbox();
+            toast(lang === "ar" ? "تم حفظ الرد على التذكرة" : "Ticket reply saved");
+          }
+        }));
+      }
+
+      // 5. الإعدادات والأمان والنسخ الاحتياطي
+      function populateSettings() {
+        db = Core.getDB();
+        const s = db.settings;
+        document.getElementById("set-name-ar").value = s.storeNameAr || "";
+        document.getElementById("set-name-en").value = s.storeNameEn || "";
+        document.getElementById("set-contact").value = s.contact || "";
+        document.getElementById("set-policy-ar").value = s.policyAr || "";
+        document.getElementById("set-policy-en").value = s.policyEn || "";
+        document.getElementById("sec-user").value = db.adminAuth ? db.adminAuth.username : "admin";
+      }
+
+      document.getElementById("settings-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        db = Core.getDB();
+        db.settings.storeNameAr = document.getElementById("set-name-ar").value.trim();
+        db.settings.storeNameEn = document.getElementById("set-name-en").value.trim();
+        db.settings.contact = document.getElementById("set-contact").value.trim();
+        db.settings.policyAr = document.getElementById("set-policy-ar").value.trim();
+        db.settings.policyEn = document.getElementById("set-policy-en").value.trim();
+        Core.saveDB(db);
+        toast(lang === "ar" ? "تم حفظ إعدادات المتجر" : "Store settings saved");
+      });
+
+      document.getElementById("admin-pass-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const user = document.getElementById("sec-user").value.trim();
+        const pw = document.getElementById("sec-new-pass").value;
+        if (!Core.validatePasswordStrength(pw)) {
+          toast(lang === "ar" ? "كلمة المرور يجب أن تكون 8 خانات بأحرف وأرقام" : "Password must be 8+ chars with letters & numbers");
+          return;
+        }
+        const salt = Core.randomHex(16);
+        const hash = await Core.hashPassword(pw, salt);
+        db.adminAuth = { username: user, salt, hash };
+        Core.saveDB(db);
+        Core.setSession("admin", user);
+        document.getElementById("sec-new-pass").value = "";
+        toast(lang === "ar" ? "تم تحديث كلمة مرور الإدارة وتشفيرها بنجاح" : "Admin password updated");
+      });
+
+      document.getElementById("export-db-btn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(Core.getDB(), null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `glass-gold-backup-${new Date().toLocaleDateString("en-CA")}.json`;
+        a.click();
+      });
+
+      document.getElementById("import-db-input").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.products)) {
+              throw new Error("Invalid schema");
+            }
+            Core.saveDB(parsed);
+            applyLang();
+            toast(lang === "ar" ? "تم استعادة النسخة الاحتياطية بنجاح" : "Backup restored");
+          } catch (err) {
+            toast(lang === "ar" ? "ملف النسخة الاحتياطية غير صالح" : "Invalid backup JSON");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function applyLang() {
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.getElementById("lang-toggle").textContent = lang === "ar" ? "EN" : "AR";
+        localStorage.setItem(LANG_KEY, lang);
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          el.textContent = t(el.getAttribute("data-i18n"));
+        });
+        renderPnL();
+        renderInventory();
+        renderOrders();
+        renderInbox();
+        populateSettings();
+      }
+
+      document.getElementById("lang-toggle").addEventListener("click", () => {
+        lang = lang === "ar" ? "en" : "ar";
+        applyLang();
+      });
+
+      try {
+        if (localStorage.getItem(THEME_KEY) === "charcoal") document.documentElement.dataset.theme = "charcoal";
+      } catch (e) {}
+      document.addEventListener("click", function (e) {
+        if (!e.target.closest(".theme-toggle")) return;
+        const root = document.documentElement;
+        const dark = root.dataset.theme === "charcoal";
+        if (dark) delete root.dataset.theme; else root.dataset.theme = "charcoal";
+        try { localStorage.setItem(THEME_KEY, dark ? "gold" : "charcoal"); } catch (err) {}
+      });
+
+      checkAdminAuth();
+    })();
+  </script>
+</body>
+</html>
