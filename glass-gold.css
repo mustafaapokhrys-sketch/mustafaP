@@ -463,3 +463,54 @@ body::after {
   body::before, body::after, .bg-blob, .navbar, .toast-area { display: none !important; }
   .glass, .card { box-shadow: none; backdrop-filter: none; background: #fff; border-color: #ccc; }
 }
+
+
+/* ===== Click stability fix =====
+   Elements used to slide up on :hover, so the pointer slipped off the edge,
+   hover flipped on/off and the press (mousedown/mouseup) landed on different
+   frames -> clicks were lost. Hover effects now never move the element. */
+.btn:hover, .btn:active, .btn-primary:hover, .btn-outline:hover,
+.card:hover, .lift:hover, .tilt:hover, .search:focus-within,
+.input:focus, .textarea:focus, .select:focus, .brand:hover .brand-mark { transform: none; }
+.btn:active { filter: brightness(0.92); box-shadow: var(--shadow-sm); }
+.btn, .chip, .select, .nav-burger, .stage-select { touch-action: manipulation; }
+.btn::after { pointer-events: none; }
+/* cart counter was clipped by .btn{overflow:hidden} -> count looked missing */
+.cart-badge { overflow: visible; }
+.cart-count { z-index: 2; pointer-events: none; }
+/* re-rendered lists must not replay entrance animation under the pointer */
+.product-grid > *, #kpi-grid > * { animation: none; }
+
+
+/* ===== Visual upgrade ===== */
+.hero h1 { font-size: clamp(2.2rem, 6.5vw, 4.2rem); line-height: 1.15; letter-spacing: -0.02em; }
+.gold-text { background: linear-gradient(110deg,#8f6718,#e8c67a 30%,#b8892f 55%,#f3deaa 75%,#8f6718); background-size: 220% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gg-shine 7s linear infinite; }
+@keyframes gg-shine { to { background-position: 220% center; } }
+.brand-mark { overflow: hidden; }
+.brand-mark img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.card:hover { box-shadow: 0 26px 60px rgb(var(--accent-rgb) / 0.28); border-color: var(--accent); }
+.pimg { aspect-ratio: 4/3; border-radius: var(--r-md); overflow: hidden; position: relative; display: grid; place-items: center; font-size: 3rem; color: var(--accent);
+  background: radial-gradient(circle at 30% 20%, rgb(var(--accent-2-rgb) / 0.55), rgb(var(--accent-rgb) / 0.12) 70%); border: 1px solid var(--glass-border); }
+.pimg img { width: 100%; height: 100%; object-fit: cover; }
+.sale-ribbon { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; background: rgb(var(--danger-rgb)); color: #fff; font-weight: 800; font-size: 0.75rem; padding: 0.25rem 0.65rem; border-radius: 99px; box-shadow: 0 6px 16px rgb(var(--danger-rgb) / 0.4); }
+.modal-full .modal-box { width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; padding: clamp(1rem, 4vw, 3rem); }
+.modal-full { padding: 0; }
+.pd-wrap { max-width: 1050px; margin: 3rem auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.2rem, 4vw, 3rem); align-items: start; }
+.pd-media .pimg { aspect-ratio: 1/1; font-size: 6rem; }
+.share-box { display: grid; gap: 0.5rem; padding: 0.8rem; border-radius: var(--r-md); border: 1px dashed var(--accent); }
+body.gated main > section:not(#account-section), body.gated .nav-links, body.gated #open-cart-btn { display: none !important; }
+body.gated #account-section { min-height: 72vh; display: grid; align-content: center; }
+@media (max-width: 760px) {
+  .pd-wrap { grid-template-columns: 1fr; margin-top: 3.2rem; }
+  .container { padding-inline: 1rem; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr !important; }
+  .modal { padding: 0; }
+  .modal-box { max-height: 100vh; border-radius: 0; width: 100%; padding: 1.2rem; }
+  input, select, textarea { font-size: 16px !important; }
+  .btn-sm, .btn-xs { min-height: 42px; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .navbar { padding-inline: 0.75rem; gap: 0.4rem; }
+  .nav-actions { gap: 0.35rem; }
+  .section { padding-block: 2.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .gold-text, .bg-blob, body::before, body::after { animation: none; } }
